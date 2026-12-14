@@ -400,11 +400,13 @@ struct PopoverView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                         .contentTransition(.numericText())
                         .animation(.easeInOut(duration: 0.2), value: engine.secondsRemaining)
                 }
 
-                Spacer()
+                Spacer(minLength: 8)
 
                 Button {
                     engine.isRunning.toggle()
@@ -415,6 +417,8 @@ struct PopoverView: View {
                 .buttonStyle(.borderedProminent)
                 .tint(engine.isRunning ? .orange : .accentColor)
                 .controlSize(.regular)
+                .fixedSize(horizontal: true, vertical: false)
+                .layoutPriority(1)
             }
 
             if !engine.isAccessibilityTrusted {
@@ -575,7 +579,7 @@ struct PopoverView: View {
             }
         }
         .padding(16)
-        .frame(width: 310)
+        .frame(width: 336)
     }
 }
 
@@ -597,11 +601,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let pop = NSPopover()
         pop.behavior = .transient
-        pop.contentViewController = NSHostingController(
+        let hosting = NSHostingController(
             rootView: PopoverView(engine: engine) {
                 NSApplication.shared.terminate(nil)
             }
         )
+        hosting.sizingOptions = .preferredContentSize
+        pop.contentViewController = hosting
         self.popover = pop
 
         engine.onStateChange = { [weak self] in
