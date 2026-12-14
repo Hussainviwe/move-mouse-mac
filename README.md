@@ -21,6 +21,22 @@ A lightweight, native macOS menu bar app that keeps your Mac awake and prevents 
 - **Pauses when you're active**: Automatically resets the countdown while you are typing or moving the mouse yourself.
 - **Lives in the menu bar**: Runs quietly in the top-right macOS menu bar (like the Windows system tray) with no Dock icon.
 
+## What MoveMouse Changes
+
+| Item | Does MoveMouse change it? |
+| --- | --- |
+| Company documents | No |
+| Personal files | No |
+| Photos and videos | No |
+| iCloud data | No |
+| macOS system files | No |
+| CrowdStrike | No |
+| GlobalProtect VPN | No |
+| Mouse cursor position | Yes, temporarily |
+| Display sleep behaviour | Yes, temporarily |
+| MoveMouse preferences | Yes, saved locally |
+| Accessibility permission | Requests permission |
+
 ## Run
 
 Double-click `MoveMouse.app` in Finder, or run from Terminal:
