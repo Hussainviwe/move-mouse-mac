@@ -14,6 +14,13 @@ A lightweight, native macOS menu bar app that keeps your Mac awake and prevents 
 - **Prevent Display Sleep**: Uses macOS `IOKit` power assertions to keep the display awake while active.
 - **Move Now**: Trigger an immediate cursor movement from the popover.
 
+## Similar to Windows Move Mouse
+
+- **Prevents idle/sleep**: Periodically moves the mouse cursor on a timer and keeps the display awake (`IOKit` power assertion).
+- **Subtle or visible movement**: Supports a virtually invisible 1 px nudge-and-back (like Windows Move Mouse's stealth mode), plus Small Circle and Gentle Hop.
+- **Pauses when you're active**: Automatically resets the countdown while you are typing or moving the mouse yourself.
+- **Lives in the menu bar**: Runs quietly in the top-right macOS menu bar (like the Windows system tray) with no Dock icon.
+
 ## Run
 
 Double-click `MoveMouse.app` in Finder, or run from Terminal:
