@@ -359,7 +359,7 @@ struct PopoverView: View {
     ]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 10) {
             // Header with animated countdown ring
             HStack(spacing: 12) {
                 ZStack {
@@ -546,7 +546,7 @@ struct PopoverView: View {
                         }
                         .animation(.easeOut(duration: 0.2), value: engine.logs.count)
                     }
-                    .frame(height: 92)
+                    .frame(height: 74)
                 }
             }
 
@@ -578,8 +578,9 @@ struct PopoverView: View {
                 .controlSize(.small)
             }
         }
-        .padding(16)
+        .padding(14)
         .frame(width: 336)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -608,6 +609,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         hosting.sizingOptions = .preferredContentSize
         pop.contentViewController = hosting
+        hosting.view.layoutSubtreeIfNeeded()
+        pop.contentSize = hosting.view.fittingSize
         self.popover = pop
 
         engine.onStateChange = { [weak self] in
@@ -631,6 +634,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             popover.performClose(sender)
         } else {
             engine.refreshAccessibilityStatus()
+            if let hosting = popover.contentViewController {
+                hosting.view.layoutSubtreeIfNeeded()
+                let fitting = hosting.view.fittingSize
+                if fitting.width > 0 && fitting.height > 0 {
+                    popover.contentSize = fitting
+                }
+            }
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
             NSApp.activate(ignoringOtherApps: true)
         }
