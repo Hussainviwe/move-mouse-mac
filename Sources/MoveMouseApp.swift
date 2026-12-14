@@ -22,6 +22,16 @@ enum MovementStyle: String, CaseIterable, Identifiable {
     }
 }
 
+// MARK: - Activity Log
+
+struct ActivityLogEntry: Identifiable {
+    let id = UUID()
+    let timestamp: Date
+    let message: String
+    let icon: String
+    let isHighlight: Bool
+}
+
 // MARK: - Engine
 
 @MainActor
@@ -72,12 +82,20 @@ final class MoveMouseEngine: ObservableObject {
     @Published private(set) var moveCount: Int = 0
     @Published private(set) var lastMovedAt: Date?
     @Published private(set) var isAccessibilityTrusted: Bool = AXIsProcessTrusted()
+    @Published private(set) var logs: [ActivityLogEntry] = []
+    @Published private(set) var movePulse: Bool = false
 
     private var timer: Timer?
     private var sleepAssertionID: IOPMAssertionID = 0
     private var hasSleepAssertion = false
     private var circleStep: Int = 0
     private var lastSimulatedMoveTime: Date = .distantPast
+    private var wasUserActive: Bool = false
+
+    var progress: Double {
+        guard intervalSeconds > 0 else { return 0 }
+        return Double(secondsRemaining) / Double(intervalSeconds)
+    }
 
     var onStateChange: (() -> Void)?
 
@@ -130,10 +148,29 @@ final class MoveMouseEngine: ObservableObject {
         secondsRemaining = intervalSeconds
     }
 
+    func clearLogs() {
+        logs.removeAll()
+    }
+
+    private func appendLog(_ message: String, icon: String = "info.circle", isHighlight: Bool = false) {
+        let entry = ActivityLogEntry(
+            timestamp: Date(),
+            message: message,
+            icon: icon,
+            isHighlight: isHighlight
+        )
+        logs.insert(entry, at: 0)
+        if logs.count > 40 {
+            logs.removeLast(logs.count - 40)
+        }
+    }
+
     private func start() {
         refreshAccessibilityStatus()
         secondsRemaining = intervalSeconds
+        wasUserActive = false
         updateSleepAssertion()
+        appendLog("Started (\(intervalSeconds)s · \(style.rawValue))", icon: "play.circle.fill")
         onStateChange?()
 
         timer?.invalidate()
@@ -150,7 +187,9 @@ final class MoveMouseEngine: ObservableObject {
     private func stop() {
         timer?.invalidate()
         timer = nil
+        wasUserActive = false
         releaseSleepAssertion()
+        appendLog("Paused", icon: "pause.circle")
         onStateChange?()
     }
 
@@ -162,11 +201,16 @@ final class MoveMouseEngine: ObservableObject {
             // Ignore our own simulated move from the last 1.5 seconds.
             let sinceSimulated = Date().timeIntervalSince(lastSimulatedMoveTime)
             if sinceSimulated > 1.5 && idleSeconds < 1.5 {
+                if !wasUserActive {
+                    wasUserActive = true
+                    appendLog("User active · timer reset", icon: "hand.raised")
+                }
                 secondsRemaining = intervalSeconds
                 return
             }
         }
 
+        wasUserActive = false
         if secondsRemaining > 1 {
             secondsRemaining -= 1
         } else {
@@ -221,6 +265,16 @@ final class MoveMouseEngine: ObservableObject {
 
         moveCount += 1
         lastMovedAt = Date()
+        appendLog("Moved cursor · \(style.rawValue)", icon: "cursorarrow.motionlines", isHighlight: true)
+
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) {
+            movePulse = true
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { [weak self] in
+            withAnimation(.easeOut(duration: 0.25)) {
+                self?.movePulse = false
+            }
+        }
     }
 
     private func postMove(to point: CGPoint) {
@@ -306,13 +360,38 @@ struct PopoverView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            // Header
-            HStack(spacing: 10) {
-                Circle()
-                    .fill(engine.isRunning ? Color.green : Color.secondary.opacity(0.5))
-                    .frame(width: 10, height: 10)
+            // Header with animated countdown ring
+            HStack(spacing: 12) {
+                ZStack {
+                    Circle()
+                        .stroke(Color.secondary.opacity(0.2), lineWidth: 3.5)
 
-                VStack(alignment: .leading, spacing: 1) {
+                    Circle()
+                        .trim(from: 0, to: engine.isRunning ? engine.progress : 0)
+                        .stroke(
+                            engine.isRunning ? Color.green : Color.secondary.opacity(0.4),
+                            style: StrokeStyle(lineWidth: 3.5, lineCap: .round)
+                        )
+                        .rotationEffect(.degrees(-90))
+                        .animation(.easeInOut(duration: 0.45), value: engine.secondsRemaining)
+                        .animation(.easeInOut(duration: 0.25), value: engine.isRunning)
+
+                    if engine.movePulse {
+                        Circle()
+                            .stroke(Color.green.opacity(0.45), lineWidth: 2)
+                            .scaleEffect(1.35)
+                            .opacity(0)
+                            .animation(.easeOut(duration: 0.45), value: engine.movePulse)
+                    }
+
+                    Image(systemName: engine.isRunning ? "cursorarrow.motionlines" : "cursorarrow")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(engine.isRunning ? .green : .secondary)
+                        .scaleEffect(engine.movePulse ? 1.25 : 1.0)
+                }
+                .frame(width: 36, height: 36)
+
+                VStack(alignment: .leading, spacing: 2) {
                     Text("MoveMouse")
                         .font(.headline)
                     Text(engine.isRunning
@@ -321,6 +400,8 @@ struct PopoverView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
+                        .contentTransition(.numericText())
+                        .animation(.easeInOut(duration: 0.2), value: engine.secondsRemaining)
                 }
 
                 Spacer()
@@ -406,6 +487,64 @@ struct PopoverView: View {
                     .controlSize(.small)
             }
             .font(.subheadline)
+
+            Divider()
+
+            // Activity Log
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("Activity Log")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+
+                    Spacer()
+
+                    if !engine.logs.isEmpty {
+                        Button("Clear") {
+                            engine.clearLogs()
+                        }
+                        .font(.caption2)
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.secondary)
+                    }
+                }
+
+                if engine.logs.isEmpty {
+                    Text("No activity yet — click Start to begin.")
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 6)
+                } else {
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 5) {
+                            ForEach(engine.logs) { entry in
+                                HStack(spacing: 6) {
+                                    Image(systemName: entry.icon)
+                                        .font(.system(size: 10))
+                                        .foregroundStyle(entry.isHighlight ? .green : .secondary)
+                                        .frame(width: 14)
+
+                                    Text(entry.message)
+                                        .font(.caption2)
+                                        .lineLimit(1)
+                                        .foregroundStyle(entry.isHighlight ? .primary : .secondary)
+
+                                    Spacer()
+
+                                    Text(entry.timestamp.formatted(date: .omitted, time: .standard))
+                                        .font(.caption2)
+                                        .foregroundStyle(.tertiary)
+                                        .monospacedDigit()
+                                }
+                                .transition(.opacity.combined(with: .move(edge: .top)))
+                            }
+                        }
+                        .animation(.easeOut(duration: 0.2), value: engine.logs.count)
+                    }
+                    .frame(height: 92)
+                }
+            }
 
             Divider()
 
