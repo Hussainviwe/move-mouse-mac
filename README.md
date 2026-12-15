@@ -59,9 +59,16 @@ On macOS, posting HID mouse events (`CGEvent`) to reset system/app idle timers w
 
 If permission hasn't been granted yet, the popover displays an **Allow** button to open the prompt.
 
-## Rebuild from Source
+## Build from Source
+
+`MoveMouse.app` is not committed to the repository—it is generated automatically from the source code.
+
+**Requirements:** macOS with Xcode Command Line Tools (`swiftc`). If needed, install them with `xcode-select --install`.
 
 ```bash
 ./build.sh
+open "MoveMouse.app"
 ```
+
+Running `./build.sh` compiles `Sources/MoveMouseApp.swift` with `Resources/Info.plist`, creates `MoveMouse.app` in the project folder, and ad-hoc signs it.
 
